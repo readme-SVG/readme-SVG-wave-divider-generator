@@ -115,9 +115,9 @@ if event_name == "push":
 
     for file in commit.files:
         changed_files.append(file.filename)
-        diff_text += f"File: {file.filename}\nPatch:\n{file.patch}\n\n"
+        diff_text += f"File: {file.filename}\nPatch:\n{file.patch or '[Patch unavailable]'}\n\n"
         if len(diff_text) > 10000:
-            diff_text += "\n[Diff truncated...]"
+            diff_text = diff_text[:10000] + "\n[Diff truncated...]"
             break
 
 elif event_name == "pull_request":
@@ -138,9 +138,9 @@ elif event_name == "pull_request":
 
     for file in pr.get_files():
         changed_files.append(file.filename)
-        diff_text += f"File: {file.filename}\nPatch:\n{file.patch}\n\n"
+        diff_text += f"File: {file.filename}\nPatch:\n{file.patch or '[Patch unavailable]'}\n\n"
         if len(diff_text) > 80000:
-            diff_text += "\n[Diff truncated...]"
+            diff_text = diff_text[:80000] + "\n[Diff truncated...]"
             break
 else:
     exit(0)
@@ -157,6 +157,8 @@ for issue in repo.get_issues(state="all"):
 
 def was_already_closed(title_keyword: str) -> bool:
     """Return whether a similar issue title already exists in closed issues."""
+    if not title_keyword.strip():
+        return False
     for issue in repo.get_issues(state="closed"):
         if title_keyword.lower() in (issue.title or "").lower():
             print(f"Similar closed issue found: #{issue.number} — skipping.")

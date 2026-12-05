@@ -102,7 +102,7 @@ def wave():
     opacity = _parse_float_arg("opacity", 1.0, 0.1, 1.0)
     animate = _parse_bool_arg("animate", False)
     speed = _parse_float_arg("speed", 6.0, 1.0, 20.0)
-    text      = request.args.get("text", "")[:120]
+    text = request.args.get("text", "")[:120]
     text_bottom = request.args.get("text_bottom", "")[:120]
     text_color = _parse_color_arg("text_color", "#ffffff")
     text_bottom_color = _parse_color_arg("text_bottom_color", "#a5b4fc")
@@ -157,5 +157,6 @@ def wave():
             "Cache-Control": "public, max-age=3600",
             "Access-Control-Allow-Origin": "*",
             "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
         },
     )
