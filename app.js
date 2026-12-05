@@ -23,6 +23,9 @@ syncColor('text_stroke_color_picker', 'text_stroke_color');
 // Toggle controls
 function toggle(key, el) {
   flags[key] = !flags[key];
+  if (key === 'flip') {
+    document.getElementById('position').value = flags.flip ? 'top' : 'bottom';
+  }
   el.classList.toggle('on', flags[key]);
   debounce();
 }
@@ -40,7 +43,8 @@ function debounce() {
 });
 
 // Wave generation
-async function generate() {
+function generate() {
+  clearTimeout(debTimer);
   const isTopPosition = document.getElementById('position').value === 'top';
   flags.flip = isTopPosition;
   document.getElementById('toggle-flip').classList.toggle('on', flags.flip);
@@ -82,21 +86,21 @@ async function generate() {
 
   document.getElementById('loading-bar').classList.add('active');
 
-  // Render preview exactly like README embeds via <img>
-  try {
-    const previewUrl = `${url}&_preview_ts=${Date.now()}`;
-    const wrap = document.getElementById('preview-wrap');
-    wrap.textContent = '';
-    const img = document.createElement('img');
-    img.src = previewUrl;
-    img.alt = 'Wave preview';
-    img.style.width = '100%';
-    img.style.height = 'auto';
-    img.style.display = 'block';
-    wrap.appendChild(img);
-  } catch(e) {}
+  // Use the same URL for the preview and the exported embed so caching applies to both.
+  const wrap = document.getElementById('preview-wrap');
+  const img = document.createElement('img');
+  img.alt = 'Wave preview';
+  img.style.width = '100%';
+  img.style.height = 'auto';
+  img.style.display = 'block';
+  const finishLoading = () => {
+    if (wrap.contains(img)) document.getElementById('loading-bar').classList.remove('active');
+  };
+  img.addEventListener('load', finishLoading);
+  img.addEventListener('error', finishLoading);
+  wrap.replaceChildren(img);
+  img.src = url;
 
-  document.getElementById('loading-bar').classList.remove('active');
   document.getElementById('output').classList.add('show');
   updateCode();
 }
@@ -132,8 +136,13 @@ function fallbackCopy(text) {
   ta.style.opacity = '0';
   document.body.appendChild(ta);
   ta.select();
-  try { document.execCommand('copy'); } catch(e) {}
-  document.body.removeChild(ta);
+  try {
+    return document.execCommand('copy');
+  } catch (error) {
+    return false;
+  } finally {
+    ta.remove();
+  }
 }
 
 function copyCode() {
@@ -144,10 +153,9 @@ function copyCode() {
     setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('ok'); }, 2000);
   };
   if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-    navigator.clipboard.writeText(text).then(done).catch(() => { fallbackCopy(text); done(); });
+    navigator.clipboard.writeText(text).then(done).catch(() => { if (fallbackCopy(text)) done(); });
   } else {
-    fallbackCopy(text);
-    done();
+    if (fallbackCopy(text)) done();
   }
 }
 
@@ -188,7 +196,7 @@ function buildRandomPresets(count = 4) {
 }
 
 function safeHexColor(value, fallback) {
-  return /^#[0-9a-fA-F]{3,6}$/.test(value) ? value : fallback;
+  return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(value) ? value : fallback;
 }
 
 function buildPreviewSVG(p) {

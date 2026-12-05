@@ -1,10 +1,14 @@
 import math
+import re
+
+
+_INVALID_XML_CHARS = re.compile(r"[^\x09\x0a\x0d\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
 
 
 def _esc(text) -> str:
     if text is None:
         return ""
-    text = str(text)
+    text = _INVALID_XML_CHARS.sub("", str(text))
     return (
         text.replace("&", "&amp;")
             .replace("<", "&lt;")
@@ -233,7 +237,7 @@ def _coerce_int(value, default: int) -> int:
     """Coerce a value to an int, falling back to default."""
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return default
 
 
@@ -388,6 +392,7 @@ def generate_wave_svg(
                 width, height, layer_amp, frequency * 0.7,
                 fill_bottom=fill_bottom_flag,
                 y_offset=0.5,
+                inverted=flip,
             )
         else:
             path_d = _build_smooth_wave_path(
@@ -433,7 +438,7 @@ def generate_wave_svg(
             elif wave_type in ("bump", "triangle"):
                 bump_builder = _build_bump_path if wave_type == "bump" else _build_zigzag_path
                 bump_freq = frequency if wave_type == "bump" else frequency * 0.7
-                bump_kwargs = {"inverted": flip} if wave_type == "bump" else {}
+                bump_kwargs = {"inverted": flip}
                 anim_values = _build_animated_amplitude_values(
                     bump_builder,
                     width,
@@ -462,21 +467,18 @@ def generate_wave_svg(
 
     # Mirror layer
     if mirror:
-        if wave_type in ("sine",):
-            mirror_path = _build_wave_path(
+        if wave_type in ("sine", "smooth"):
+            builder = _build_wave_path if wave_type == "sine" else _build_smooth_wave_path
+            mirror_path = builder(
                 width, height, amplitude, frequency,
-                phase=math.pi,
-                fill_bottom=not flip,
-                y_offset=0.5,
-                inverted=flip,
+                phase=math.pi, fill_bottom=not flip, inverted=flip,
             )
         else:
-            mirror_path = _build_smooth_wave_path(
-                width, height, amplitude, frequency,
-                phase=math.pi,
-                fill_bottom=not flip,
-                y_offset=0.5,
-                inverted=flip,
+            builder = _build_bump_path if wave_type == "bump" else _build_zigzag_path
+            mirror_frequency = frequency * 0.7 if wave_type == "triangle" else frequency
+            mirror_path = builder(
+                width, height, amplitude, mirror_frequency,
+                fill_bottom=not flip, inverted=flip,
             )
         mirror_anim = ""
         if animate:
@@ -513,7 +515,7 @@ def generate_wave_svg(
             elif wave_type in ("bump", "triangle"):
                 mirror_builder = _build_bump_path if wave_type == "bump" else _build_zigzag_path
                 mirror_freq = frequency if wave_type == "bump" else frequency * 0.7
-                mirror_kwargs = {"inverted": flip} if wave_type == "bump" else {}
+                mirror_kwargs = {"inverted": flip}
                 mirror_values = _build_animated_amplitude_values(
                     mirror_builder,
                     width,
